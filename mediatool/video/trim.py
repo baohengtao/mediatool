@@ -31,7 +31,7 @@ app = Typer()
 
 @app.command(name='split')
 @batch_processor()
-def split_video(input_file: Path, change_artist: bool = False):
+def split_video(input_file: Path):
     meta, suffix = {}, input_file.suffix
     if input_file.suffix != '.ts':
         meta = read_metadata(input_file, with_sound=False)
@@ -41,8 +41,6 @@ def split_video(input_file: Path, change_artist: bool = False):
         assert not meta
         meta = meta_
     meta |= get_meta_patch(meta)
-    if change_artist or meta.get('artist') in ['文艺中国', '爆米花戏曲', '越剧小虎']:
-        meta.pop('artist', None)
     if meta.get('title'):
         if Confirm.ask(f'{input_file} already has title, skip?', default=True):
             return
@@ -59,13 +57,12 @@ def split_video(input_file: Path, change_artist: bool = False):
                                     default=meta.get(k)).strip()):
                 continue
             meta[k] = v
-        i += 1
         meta_part = meta | {'title': title}
         ss, to = point.split('-')
         part_path = input_file.with_name(f'{input_file.stem}_tmp{suffix}')
         run_split_command(input_file, part_path, ss, to, meta=meta_part)
         part_path = rename_video(part_path, fix=True)
-        console.log(f'Part {i} saved to {part_path}')
+        console.log(f'Part {(i := i+1)} saved to {part_path}')
     if Confirm.ask('Delete original file?'):
         console.log(f'move to trash: {input_file}')
         send2trash(input_file)
