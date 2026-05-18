@@ -17,7 +17,12 @@ from mediatool.helper import (
     secs_to_timestr,
     timestr_to_secs
 )
-from mediatool.metadata import get_metadata_args, read_metadata
+from mediatool.metadata import (
+    get_meta_patch,
+    get_metadata_args,
+    read_metadata,
+    read_metadata_sidecar
+)
 
 from .concat import concat_ts
 
@@ -27,8 +32,15 @@ app = Typer()
 @app.command(name='split')
 @batch_processor()
 def split_video(input_file: Path, change_artist: bool = False):
-    assert input_file.suffix != '.ts'
-    meta = read_metadata(input_file, with_sound=False)
+    meta, suffix = {}, input_file.suffix
+    if input_file.suffix != '.ts':
+        meta = read_metadata(input_file, with_sound=False)
+    else:
+        suffix = '.mp4'
+    if meta_ := read_metadata_sidecar(input_file):
+        assert not meta
+        meta = meta_
+    meta |= get_meta_patch(meta)
     if change_artist or meta.get('artist') in ['文艺中国', '爆米花戏曲', '越剧小虎']:
         meta.pop('artist', None)
     if meta.get('title'):
@@ -42,22 +54,15 @@ def split_video(input_file: Path, change_artist: bool = False):
         if _:
             console.log('Enter title and time', style='error')
             continue
-        while not meta.get('artist'):
-            meta['artist'] = Prompt.ask(
-                f'Enter the artist of {input_file}').strip()
-        for k in ['genre', 'creation_time']:
-            if meta.get(k):
+        for k in ['artist', 'genre', 'creation_time']:
+            if not (v := Prompt.ask(f'Enter {k} of {input_file}',
+                                    default=meta.get(k)).strip()):
                 continue
-            if not (v := Prompt.ask(f'Enter {k} of {input_file}').strip()):
-                continue
-            if k == 'creation_time':
-                v = pendulum.from_format(
-                    v, 'YYYY:MM:DD HH:mm:ss', tz='local').to_iso8601_string()
             meta[k] = v
         i += 1
         meta_part = meta | {'title': title}
         ss, to = point.split('-')
-        part_path = input_file.with_stem(input_file.stem+'_tmp')
+        part_path = input_file.with_name(f'{input_file.stem}_tmp{suffix}')
         run_split_command(input_file, part_path, ss, to, meta=meta_part)
         part_path = rename_video(part_path, fix=True)
         console.log(f'Part {i} saved to {part_path}')

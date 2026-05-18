@@ -1,3 +1,4 @@
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -94,6 +95,19 @@ def convert_xmp_to_metadata(xmp: dict[str, str]) -> dict[str, str]:
         res['creation_time'] = pendulum.from_format(
             t, 'YYYY:MM:DD HH:mm:ss', tz='local').to_iso8601_string()
     return res
+
+
+def read_metadata_sidecar(path: Path) -> dict[str, str]:
+    if path.is_file():
+        path = path.parent
+    meta = {}
+    if (file := path/'xmp.json').exists():
+        meta: dict = json.loads(file.read_text())
+        meta = convert_xmp_to_metadata(meta)
+    if (file := path/'meta.json').exists():
+        assert not meta
+        meta = json.loads(file.read_text())
+    return meta
 
 
 def read_metadata(video: Path, with_sound: bool, fix_mode: bool = False) -> dict[str, str]:
