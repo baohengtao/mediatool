@@ -30,15 +30,37 @@ class FFmpegMeta:
         '-metadata', 'loudness=', '-metadata', 'loudnorm=']
 
 
-def fix_meta(video: Path):
-    if not (xmp := get_xmp(video, with_sound=True)):
-        return
-    metadata = convert_xmp_to_metadata(xmp)
+def get_meta_patch(metadata: dict) -> dict:
+    patch = {}
+    for k, v in metadata.items():
+        if not isinstance(v, str):
+            continue
+        if re.match(r'^\d{4}:\d{2}:\d{2}\s\d{2}:\d{2}:\d{2}$', v):
+            v = pendulum.from_format(
+                v, 'YYYY:MM:DD HH:mm:ss', tz='local').to_iso8601_string()
+            patch[k] = v
+        elif re.match(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+[+-]\d{2}:\d{2}$', v):
+            v = pendulum.from_format(
+                v, 'YYYY-MM-DD[T]HH:mm:ss.SSSSSSZZ').format('YYYY-MM-DD[T]HH:mm:ssZZ')
+            patch[k] = v
+    return patch
+
+
+def meta_to_write(video: Path) -> dict:
     ori = read_metadata(video, with_sound=True, fix_mode=True)
-    for k in ['comment', 'comment-eng']:
-        if ori.pop(k, None) == metadata.get('loudnorm'):
-            metadata[k] = ''
-    assert not ori
+    if xmp := get_xmp(video, with_sound=True):
+        metadata = convert_xmp_to_metadata(xmp)
+        for k in ['comment', 'comment-eng']:
+            if ori.pop(k, None) == metadata.get('loudnorm'):
+                metadata[k] = ''
+        assert not ori
+        return metadata | get_meta_patch(metadata)
+    return get_meta_patch(ori)
+
+
+def fix_meta(video: Path):
+    if not (metadata := meta_to_write(video)):
+        return
     dst = video.with_stem(video.stem+'_fixed')
     cmd = ['ffmpeg', '-i', video]
     cmd += get_metadata_args(metadata, keep_sound=True)
