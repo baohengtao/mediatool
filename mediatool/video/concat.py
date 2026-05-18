@@ -105,18 +105,6 @@ def fix_ts(path: Path, to_ts: bool = False, flac: bool = False):
                 console.log(f'error {e}, skip....')
                 shutil.copy2(video, new_path/('error_'+video.name))
                 continue
-            args = {'video_track_timescale': 90000,
-                    'c:s': 'mov_text', 'c:v': 'copy', 'c:a': 'copy',
-                    'c:t': 'copy',  'c:d': 'copy'}
-            if to_ts and video.suffix == '.mp4':
-                args['bsf:v'] = 'h264_mp4toannexb'
-            if codec == 'hevc':
-                args['tag:v'] = 'hvc1'
-            if flac:
-                args |= {'c:a': 'flac', 'ar': '48000',
-                         'sample_fmt': 's32'}
-            else:
-                args |= {'bsf:a': 'aac_adtstoasc'}
             new_video = new_path / f'{video.stem}_fixed{suf}'
             command = [
                 'ffmpeg',
@@ -126,8 +114,18 @@ def fix_ts(path: Path, to_ts: bool = False, flac: bool = False):
             if rotation:
                 command += ['-display_rotation:v:0', str(rotation)]
             command += ['-i', str(video)]
-            for k, v in args.items():
-                command += [f'-{k}', str(v)]
+            command += ['-video_track_timescale', '90000',
+                        '-c:s', 'mov_text', '-c:v', 'copy',
+                        '-c:t', 'copy',  '-c:d', 'copy']
+            if to_ts and video.suffix == '.mp4':
+                command += ['-bsf:v', 'h264_mp4toannexb']
+            if codec == 'hevc':
+                command += ['-tag:v', 'hvc1']
+            if flac:
+                command += ['-c:a', 'flac', '-ar', '48000',
+                            '-sample_fmt', 's32']
+            else:
+                command += ['-c:a', 'copy', '-bsf:a', 'aac_adtstoasc']
             command += get_metadata_args(meta_info, keep_sound=True)
             command += ['-map', '0', str(new_video)]
             print(f'running {" ".join(command)}')
