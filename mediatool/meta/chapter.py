@@ -13,6 +13,63 @@ from mediatool.metadata import FFmpegMeta
 app = Typer()
 
 
+@app.command()
+@batch_processor()
+def remove_chapter(video_path: Path):
+    dst = video_path.with_stem(video_path.stem+'_no_chpt')
+    command = ['ffmpeg', '-i', str(video_path),
+               '-c', 'copy', '-map_chapters', '-1']
+    command += FFmpegMeta.KEEP_META+[str(dst)]
+    print(f'running {' '.join(command)}')
+    subprocess.run(command, check=True)
+
+
+@app.command()
+@batch_processor()
+def fix_chapter(video_path: Path):
+    vinfo = get_stream_info(video_path)
+    chapters, duration = vinfo['chapters'],  float(vinfo['format']['duration'])
+    flag = False
+    while chapters:
+        if len(chapters) == 1 or float(chapters[-1]['start_time']) >= duration:
+            chapters.pop()
+        elif float(chapters[-1]['end_time']) > duration:
+            chapters[-1]['end_time'] = duration
+        else:
+            break
+        flag = True
+    if flag:
+        console.log(f'fixing {video_path}')
+        chapters_text = convert_chapters_list_to_text(chapters)
+        dst = write_chapters(chapters_text, video_path)
+        rename_video(dst)
+
+
+def convert_chapters_list_to_text(chapters_list: list):
+    chapters_text = ";FFMETADATA1\n"
+    for chapter in chapters_list:
+        start_milliseconds = int(float(chapter['start_time']) * 1000)
+        end_milliseconds = int(float(chapter['end_time']) * 1000)
+        title = chapter.get('tags', {}).get('title', '')
+        chapters_text += f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={start_milliseconds}\nEND={end_milliseconds}\ntitle={title}\n\n"
+    return chapters_text
+
+
+def write_chapters(chapters_text, video_path: Path) -> Path:
+    chapters_file = Path("chapters.txt")
+    chapters_file.write_text(chapters_text)
+    final_path = video_path.with_stem(video_path.stem+'_with_chapter')
+    if final_path.exists():
+        raise ValueError(f'{final_path} already exist')
+    command = ['ffmpeg', '-i', str(video_path), '-i', str(chapters_file),
+               '-map', '0', '-map_chapters', '1']
+    command += FFmpegMeta.KEEP_META
+    command += ['-c', 'copy', str(final_path)]
+    print(f'Running: {" ".join(command)}')
+    subprocess.run(command, check=True)
+    return final_path
+
+
 def get_chapters_text(videos: list[Path]):
     # Calculate join points (start times of each segment in the concatenated file)
     points_title = []
@@ -50,60 +107,3 @@ def get_chapters_text(videos: list[Path]):
         metadata.append(f"END={end_time}\n")
         metadata.append(f"title={title}\n")
     return "".join(metadata)
-
-
-def convert_chapters_list_to_text(chapters_list: list):
-    chapters_text = ";FFMETADATA1\n"
-    for chapter in chapters_list:
-        start_milliseconds = int(float(chapter['start_time']) * 1000)
-        end_milliseconds = int(float(chapter['end_time']) * 1000)
-        title = chapter.get('tags', {}).get('title', '')
-        chapters_text += f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={start_milliseconds}\nEND={end_milliseconds}\ntitle={title}\n\n"
-    return chapters_text
-
-
-def write_chapters(chapters_text, video_path: Path) -> Path:
-    chapters_file = Path("chapters.txt")
-    chapters_file.write_text(chapters_text)
-    final_path = video_path.with_stem(video_path.stem+'_with_chapter')
-    if final_path.exists():
-        raise ValueError(f'{final_path} already exist')
-    command = ['ffmpeg', '-i', str(video_path), '-i', str(chapters_file),
-               '-map', '0', '-map_chapters', '1']
-    command += FFmpegMeta.KEEP_META
-    command += ['-c', 'copy', str(final_path)]
-    print(f'Running: {" ".join(command)}')
-    subprocess.run(command, check=True)
-    return final_path
-
-
-@app.command()
-@batch_processor()
-def remove_chapter(video_path: Path):
-    dst = video_path.with_stem(video_path.stem+'_no_chpt')
-    command = ['ffmpeg', '-i', str(video_path),
-               '-c', 'copy', '-map_chapters', '-1']
-    command += FFmpegMeta.KEEP_META+[str(dst)]
-    print(f'running {' '.join(command)}')
-    subprocess.run(command, check=True)
-
-
-@app.command()
-@batch_processor()
-def fix_chapter(video_path: Path):
-    vinfo = get_stream_info(video_path)
-    chapters, duration = vinfo['chapters'],  float(vinfo['format']['duration'])
-    flag = False
-    while chapters:
-        if len(chapters) == 1 or float(chapters[-1]['start_time']) >= duration:
-            chapters.pop()
-        elif float(chapters[-1]['end_time']) > duration:
-            chapters[-1]['end_time'] = duration
-        else:
-            break
-        flag = True
-    if flag:
-        console.log(f'fixing {video_path}')
-        chapters_text = convert_chapters_list_to_text(chapters)
-        dst = write_chapters(chapters_text, video_path)
-        rename_video(dst)
