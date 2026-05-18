@@ -94,8 +94,13 @@ def fix_chapter(video_path: Path):
     vinfo = get_stream_info(video_path)
     chapters, duration = vinfo['chapters'],  float(vinfo['format']['duration'])
     flag = False
-    while chapters and float(chapters[-1]['start_time']) > duration:
-        chapters.pop()
+    while chapters:
+        if len(chapters) == 1 or float(chapters[-1]['start_time']) >= duration:
+            chapters.pop()
+        elif float(chapters[-1]['end_time']) > duration:
+            chapters[-1]['end_time'] = duration
+        else:
+            break
         flag = True
     if flag:
         console.log(f'fixing {video_path}')
