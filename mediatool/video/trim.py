@@ -3,7 +3,6 @@ import subprocess
 from pathlib import Path
 
 import ffmpeg
-import pendulum
 from rich.prompt import Confirm, Prompt
 from send2trash import send2trash
 from typer import Typer
@@ -11,7 +10,6 @@ from typer import Typer
 from mediatool import console
 from mediatool.helper import (
     batch_processor,
-    get_stream_info,
     merge_intervals,
     rename_video,
     secs_to_timestr,
@@ -145,12 +143,14 @@ def trim_video_segments(video_path: Path):
 
 
 def run_split_command(input_file: Path, output_file: Path = None,
-                      ss: str = '', to: str = '', meta: dict = None) -> Path:
+                      ss: str | float = '', to: str | float = '', meta: dict = None) -> Path:
     ss = nearest_keyframe(input_file, ss) if ss else ''
     if output_file is None:
         output_file = input_file.with_stem(input_file.stem+'_'+ss+'_'+to)
-    ss = timestr_to_secs(ss) if ss else 0
-    to = timestr_to_secs(to) if to else None
+    if isinstance(ss, str):
+        ss = timestr_to_secs(ss) if ss else 0
+    if isinstance(to, str):
+        to = timestr_to_secs(to) if to else None
     # HYBRID SEEKING (Fast Jump + Accurate Scan)
     # 1. '-ss {delta} -i' jumps instantly to save time/SSD read.
     # 2. Second '-ss' creates a "buffer" to wake up the metadata engine.
@@ -161,17 +161,10 @@ def run_split_command(input_file: Path, output_file: Path = None,
                '-i', str(input_file), '-ss', str(ss-delta)]
     if to:
         command += ['-to', str(to-delta)]
-    command += ['-map', '0:v', '-map', '0:a']
+    command += ['-map', '0:v', '-map', '0:a', '-map', '0:s?',
+                '-map', '-0:v:m:disposition:attached_pic']
 
-    stream_info = get_stream_info(input_file)
-    if cover := stream_info.get('cover'):
-        cover, *_ = cover
-        assert not _
-        command += ['-map', f'-0:{cover['index']}']
-    if stream_info.get('subtitle'):
-        command += ['-map', '0:s']
-
-    scodec = 'mov_text' if input_file.suffix == '.mp4' else 'srt'
+    scodec = 'mov_text' if output_file.suffix == '.mp4' else 'srt'
     command += get_metadata_args(meta or {}, keep_sound=False)
     command += ['-c', 'copy', '-c:s', scodec,
                 '-reset_timestamps', '1',
@@ -213,4 +206,5 @@ def nearest_keyframe(input_file: Path, target_time: float) -> str:
     # Pick the largest keyframe <= target_time
     nearest = max((kf for kf in keyframes if kf <=
                   target_time), default=keyframes[0])
+    assert nearest <= target_time
     return secs_to_timestr(nearest)
