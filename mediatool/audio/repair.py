@@ -52,6 +52,8 @@ def shift_audio(input_path: Path, offset: float):
 @app.command(name='mono')
 @batch_processor()
 def convert_audio_to_mono(filepath: Path):
+    if filepath.suffix == '.ts':
+        raise ValueError('.ts extension not supported')
     audio_info, *_ = get_stream_info(filepath)['audio']
     assert not _
     if audio_info['channels'] == 1:

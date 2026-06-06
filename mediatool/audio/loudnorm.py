@@ -142,7 +142,8 @@ def normalize_volume(filepath: Path, target_i: float = None, tp: float = None,
             try:
                 apply_loudness_normalization(
                     filepath, dst, stats, target_i, tp, lra, linear)
-            except (Exception, KeyboardInterrupt):
+            except (Exception, KeyboardInterrupt) as e:
+                console.log(f"worker failed: {e}")
                 if dst.exists():
                     console.log(f'Abort, removing {dst}')
                     dst.unlink()

@@ -65,6 +65,8 @@ def batch_processor(recursive: bool = True):
 
 
 def rename_video(video: Path, fix=False, change_artist=False, change_title=False) -> Path:
+    if video.suffix == '.ts':
+        return video
     meta = read_metadata(video, with_sound=True)
     created_at = meta.get('creation_time')
     title = meta.get('title', '')
