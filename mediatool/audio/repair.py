@@ -52,14 +52,14 @@ def shift_audio(input_path: Path, offset: float):
 @app.command(name='mono')
 @batch_processor()
 def convert_audio_to_mono(filepath: Path):
-    if filepath.suffix == '.ts':
-        raise ValueError('.ts extension not supported')
+    if (suf := filepath.suffix) == '.ts':
+        suf = '.mp4'
     audio_info, *_ = get_stream_info(filepath)['audio']
     assert not _
     if audio_info['channels'] == 1:
         console.log(f'{filepath} is already mono')
         return
-    dst = filepath.with_stem(filepath.stem+'_mono')
+    dst = filepath.with_name(f'{filepath.stem}_mono{suf}')
     if dst.exists():
         assert dst.is_file()
         if not Confirm.ask(f'{dst} exist, overwrite?'):

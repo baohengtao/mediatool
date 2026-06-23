@@ -123,11 +123,7 @@ def read_metadata(video: Path, with_sound: bool, fix_mode: bool = False) -> dict
 
 
 def get_metadata_args(metadata: dict[str, str], keep_sound: bool) -> list[str]:
-    if timestamp := metadata.get('creation_time'):
-        if re.match(r'^\d{4}:\d{2}:\d{2}\s\d{2}:\d{2}:\d{2}$', timestamp):
-            dt = pendulum.from_format(
-                timestamp, 'YYYY:MM:DD HH:mm:ss', tz='local')
-            metadata['creation_time'] = dt.to_iso8601_string()
+    metadata = metadata | get_meta_patch(metadata)
     if not keep_sound:
         empty_sound = {'loudness': '', 'loudnorm': ''}
         assert metadata | empty_sound == empty_sound | metadata
@@ -138,7 +134,7 @@ def get_metadata_args(metadata: dict[str, str], keep_sound: bool) -> list[str]:
     return args
 
 
-def write_metadata(video: Path, metadata: dict[str, str]):
+def write_metadata(video: Path, metadata: dict[str, str], overwrite: bool = True):
     if not metadata:
         return
     dst = video.with_stem(video.stem+'_with_meta')
@@ -146,7 +142,8 @@ def write_metadata(video: Path, metadata: dict[str, str]):
     cmd += get_metadata_args(metadata, keep_sound=True)
     cmd += ['-c', 'copy', dst]
     subprocess.run(cmd, check=True)
-    dst.rename(video)
+    if overwrite:
+        dst.rename(video)
 
 
 def get_xmp(img: Path, with_sound: bool = False):

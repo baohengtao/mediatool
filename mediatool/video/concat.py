@@ -3,12 +3,17 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from send2trash import send2trash
 from typer import Typer
 
 from mediatool import console
 from mediatool.helper import batch_processor, get_stream_info, rename_video
 from mediatool.meta.chapter import get_chapters_text
-from mediatool.metadata import convert_xmp_to_metadata, get_metadata_args
+from mediatool.metadata import (
+    convert_xmp_to_metadata,
+    get_metadata_args,
+    read_metadata_sidecar
+)
 
 app = Typer()
 
@@ -81,19 +86,14 @@ def fix_ts(path: Path, to_ts: bool = False, flac: bool = False):
         new_path = path.parent
     else:
         new_path.mkdir(exist_ok=True)
-    meta_info, rotation = {}, 0
-    if (meta_file := path/'meta.json').exists():
-        meta_info = json.loads(meta_file.read_text())
-    if (xmp_file := path/'xmp.json').exists():
-        assert not meta_info
-        meta_info = json.loads(xmp_file.read_text())
-        meta_info = convert_xmp_to_metadata(meta_info)
-    if not to_ts:
-        rotation = meta_info.pop('rotation', 0)
-        rotation = (360-rotation) % 360
+    meta_info = read_metadata_sidecar(path)
+    rotation = meta_info.pop('rotation', 0)
+    rotation = (360-rotation) % 360
     files = sorted(path.iterdir()) if path.is_dir() else [path]
     for video in sorted(files):
-        if video.name in ['.DS_Store', 'xmp.json', 'meta.json']:
+        if video.name == '.DS_Store':
+            continue
+        if video.name in ['xmp.json', 'meta.json'] and not to_ts:
             continue
         if video.suffix in ['.mp4', '.ts', '.mov', '.mkv', '.webm']:
             suf = '.ts' if to_ts else '.mp4'
@@ -111,7 +111,7 @@ def fix_ts(path: Path, to_ts: bool = False, flac: bool = False):
                 '-probesize', '150M', '-analyzeduration', '300M',
                 '-fflags', '+genpts+discardcorrupt',
                 '-err_detect', 'ignore_err',]
-            if rotation:
+            if rotation and not to_ts:
                 command += ['-display_rotation:v:0', str(rotation)]
             command += ['-i', str(video)]
             command += ['-video_track_timescale', '90000',
@@ -126,7 +126,8 @@ def fix_ts(path: Path, to_ts: bool = False, flac: bool = False):
                             '-sample_fmt', 's32']
             else:
                 command += ['-c:a', 'copy', '-bsf:a', 'aac_adtstoasc']
-            command += get_metadata_args(meta_info, keep_sound=True)
+            if not to_ts:
+                command += get_metadata_args(meta_info, keep_sound=True)
             command += ['-map', '0', str(new_video)]
             print(f'running {" ".join(command)}')
             subprocess.run(command, check=True)
@@ -134,3 +135,5 @@ def fix_ts(path: Path, to_ts: bool = False, flac: bool = False):
         else:
             assert video.suffix in ['.json', '.log', '.txt']
             shutil.copy2(video, new_path/video.name)
+    console.log(f'move {path} to trash', style='notice')
+    send2trash(path)

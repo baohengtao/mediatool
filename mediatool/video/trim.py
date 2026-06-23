@@ -51,15 +51,14 @@ def split_video(input_file: Path):
             console.log('Enter title and time', style='error')
             continue
         for k in ['artist', 'genre', 'creation_time']:
-            if not (v := Prompt.ask(f'Enter {k} of {input_file}',
-                                    default=meta.get(k)).strip()):
-                continue
-            meta[k] = v
+            if (v := Prompt.ask(f'Enter {k} of {input_file}',
+                                default=meta.get(k, '')).strip()):
+                meta[k] = v
         meta_part = meta | {'title': title}
         ss, to = point.split('-')
         part_path = input_file.with_name(f'{input_file.stem}_tmp{suffix}')
         run_split_command(input_file, part_path, ss, to, meta=meta_part)
-        part_path = rename_video(part_path, fix=True)
+        part_path = rename_video(part_path)
         console.log(f'Part {(i := i+1)} saved to {part_path}')
     if Confirm.ask('Delete original file?'):
         console.log(f'move to trash: {input_file}')
@@ -96,11 +95,9 @@ def split_video_multi(input_file: Path):
 
     points = ['']+info.split()+['']
     for ss, to in zip(points[:-1], points[1:]):
-        arg = {'ss': ss, 'to': to}
-        arg = {k: v for k, v in arg.items() if v}
         part_path = (folder / f'{input_file.stem}'
                      f'_{ss}_{to}{input_file.suffix}')
-        run_split_command(input_file, part_path, **arg)
+        run_split_command(input_file, part_path, ss=ss, to=to)
 
 
 @app.command(name='trim')
@@ -206,5 +203,9 @@ def nearest_keyframe(input_file: Path, target_time: float) -> str:
     # Pick the largest keyframe <= target_time
     nearest = max((kf for kf in keyframes if kf <=
                   target_time), default=keyframes[0])
-    assert nearest <= target_time
+    if target_time < nearest:
+        console.log(
+            f'target_time {target_time}<nearest {nearest}, ignore...',
+            style='error')
+        nearest = target_time
     return secs_to_timestr(nearest)
