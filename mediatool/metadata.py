@@ -47,7 +47,7 @@ def get_meta_patch(metadata: dict) -> dict:
     return patch
 
 
-def meta_to_write(video: Path) -> dict:
+def _meta_to_write(video: Path) -> dict:
     ori = read_metadata(video, with_sound=True, fix_mode=True)
     if xmp := get_xmp(video, with_sound=True):
         metadata = convert_xmp_to_metadata(xmp)
@@ -60,7 +60,7 @@ def meta_to_write(video: Path) -> dict:
 
 
 def fix_meta(video: Path):
-    if not (metadata := meta_to_write(video)):
+    if not (metadata := _meta_to_write(video)):
         return
     dst = video.with_stem(video.stem+'_fixed')
     cmd = ['ffmpeg', '-i', video]

@@ -87,12 +87,10 @@ def rename_video(video: Path, fix=False, change_artist=False, change_title=False
         if not artist:
             meta['artist'] = artist = Prompt.ask(
                 f'Enter the artist of {video}').strip()
-
         if not title:
             meta['title'] = title = Prompt.ask(
                 f'Enter the title of {video}').strip()
-        meta = {k: v for k, v in meta.items() if v != ''}
-        if meta:
+        if (meta := {k: v for k, v in meta.items() if v != ''}):
             write_metadata(video, meta)
         if title and artist:
             break
