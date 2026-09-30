@@ -74,7 +74,9 @@ def concat_ts(path: Path):
 
 @app.command()
 @batch_processor(recursive=False)
-def fix_ts(path: Path, to_ts: bool = False, flac: bool = False):
+def fix_ts(path: Path, to_ts: bool = False,
+           flac: bool = False, mono: bool = False,
+           rotation_fix: bool = False):
     if path.name.endswith('_fixed'):
         console.log(f'{path} already fixed, skip...')
         return
@@ -88,6 +90,9 @@ def fix_ts(path: Path, to_ts: bool = False, flac: bool = False):
         new_path.mkdir(exist_ok=True)
     meta_info = read_metadata_sidecar(path)
     rotation = meta_info.pop('rotation', 0)
+    if rotation_fix:
+        assert not rotation
+        rotation = int(input(f'enter rotaion to fix for {path}: '))
     rotation = (360-rotation) % 360
     files = sorted(path.iterdir()) if path.is_dir() else [path]
     for video in sorted(files):
@@ -107,10 +112,9 @@ def fix_ts(path: Path, to_ts: bool = False, flac: bool = False):
                 continue
             new_video = new_path / f'{video.stem}_fixed{suf}'
             command = [
-                'ffmpeg',
-                '-probesize', '150M', '-analyzeduration', '300M',
+                'ffmpeg', '-err_detect', 'ignore_err',
                 '-fflags', '+genpts+discardcorrupt',
-                '-err_detect', 'ignore_err',]
+                '-probesize', '150M', '-analyzeduration', '300M']
             if rotation and not to_ts:
                 command += ['-display_rotation:v:0', str(rotation)]
             command += ['-i', str(video)]
@@ -121,9 +125,11 @@ def fix_ts(path: Path, to_ts: bool = False, flac: bool = False):
                 command += ['-bsf:v', 'h264_mp4toannexb']
             if codec == 'hevc':
                 command += ['-tag:v', 'hvc1']
-            if flac:
+            if flac or mono:
                 command += ['-c:a', 'flac', '-ar', '48000',
                             '-sample_fmt', 's32']
+                if mono:
+                    command += ['-ac', '1']
             else:
                 command += ['-c:a', 'copy', '-bsf:a', 'aac_adtstoasc']
             if not to_ts:
