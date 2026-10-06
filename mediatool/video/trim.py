@@ -36,8 +36,8 @@ def split_video(input_file: Path):
     else:
         suffix = '.mp4'
     if meta_ := read_metadata_sidecar(input_file):
-        assert not meta
-        meta = meta_
+        assert meta_ | meta == meta | meta_
+        meta |= meta_
     meta |= get_meta_patch(meta)
     if meta.get('title'):
         if Confirm.ask(f'{input_file} already has title, skip?', default=True):

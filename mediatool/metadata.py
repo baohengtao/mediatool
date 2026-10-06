@@ -103,15 +103,19 @@ def convert_xmp_to_metadata(xmp: dict[str, str]) -> dict[str, str]:
 
 
 def read_metadata_sidecar(path: Path) -> dict[str, str]:
-    if path.is_file():
-        path = path.parent
+    if not path.is_file():
+        path = path/'meta.json'
     meta = {}
-    if (file := path/'xmp.json').exists():
+    if (file := path.with_name('xmp.json')).exists():
         meta: dict = json.loads(file.read_text())
         meta = convert_xmp_to_metadata(meta)
-    if (file := path/'meta.json').exists():
+    if (file := path.with_name('meta.json')).exists():
         assert not meta
         meta = json.loads(file.read_text())
+    if (file := path.with_suffix('.json')).exists():
+        x = json.loads(file.read_text())
+        assert meta | x == x | meta
+        meta |= x
     return meta
 
 
