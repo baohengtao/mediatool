@@ -71,6 +71,8 @@ def rename_video(video: Path, fix=False, change_artist=False, change_title=False
     created_at = meta.get('creation_time')
     title = meta.get('title', '')
     artist = meta.get('artist', '')
+    if (c := meta.get('creator_name')) in ['爆米花戏曲', '越剧小虎', '一颗白菜', '白菜的戏匣子']:
+        title += f'by{c}'
     if artist and change_artist:
         if Confirm.ask(f'current artist of {video} is {artist}, change?'):
             artist = ''

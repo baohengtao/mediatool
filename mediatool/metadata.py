@@ -32,6 +32,7 @@ class FFmpegMeta:
 
 
 def get_meta_patch(metadata: dict) -> dict:
+    from aweme.model import Liver
     patch = {}
     for k, v in metadata.items():
         if not isinstance(v, str):
@@ -44,6 +45,10 @@ def get_meta_patch(metadata: dict) -> dict:
             v = pendulum.from_format(
                 v, 'YYYY-MM-DD[T]HH:mm:ss.SSSSSSZZ').format('YYYY-MM-DD[T]HH:mm:ssZZ')
             patch[k] = v
+    if metadata.get('supplier_name') == 'AwemeLive':
+        if (liver := Liver.get(id=metadata['supplier_id'])).is_troupe:
+            if liver.username != metadata.get('artist'):
+                patch['artist'] = liver.username
     return patch
 
 
