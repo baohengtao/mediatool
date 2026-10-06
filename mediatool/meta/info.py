@@ -1,4 +1,5 @@
 import json
+import shlex
 from pathlib import Path
 
 import ffmpeg
@@ -6,7 +7,7 @@ from typer import Typer
 
 from mediatool import console
 from mediatool.helper import get_video_path, rename_video, secs_to_timestr
-from mediatool.metadata import fix_meta
+from mediatool.metadata import fix_meta, read_metadata, write_metadata
 
 app = Typer()
 
@@ -39,3 +40,11 @@ def print_info(paths: list[Path]):
 def rename(paths: list[Path], fix: bool = False, change_artist: bool = False, change_title: bool = False):
     for video in get_video_path(paths):
         rename_video(video, fix, change_artist, change_title)
+
+
+@app.command()
+def copy_meta():
+    dst = Path(shlex.split(input('enter dst path: '))[0])
+    src = Path(shlex.split(input('enter src path: '))[0])
+    metadata = read_metadata(src, with_sound=False)
+    write_metadata(dst, metadata, overwrite=False)
