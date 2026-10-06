@@ -120,10 +120,12 @@ def read_metadata(video: Path, with_sound: bool, fix_mode: bool = False) -> dict
         raise ValueError(x)
     tags: dict[str, str] = ffmpeg.probe(video)['format']['tags']
     for k in ['major_brand', 'minor_version', 'compatible_brands', 'encoder']:
-        tags.pop(k)
+        tags.pop(k, None)
     if not with_sound:
         tags.pop('loudness', None)
         tags.pop('loudnorm', None)
+    if 'creation_time' in tags:
+        tags['creation_time'] = tags['creation_time'].split(';')[1]
     return tags
 
 
@@ -139,7 +141,7 @@ def get_metadata_args(metadata: dict[str, str], keep_sound: bool) -> list[str]:
     return args
 
 
-def write_metadata(video: Path, metadata: dict[str, str], overwrite: bool = True):
+def write_metadata(video: Path, metadata: dict[str, str], overwrite: bool = True) -> Path:
     if not metadata:
         return
     dst = video.with_stem(video.stem+'_with_meta')
@@ -148,7 +150,8 @@ def write_metadata(video: Path, metadata: dict[str, str], overwrite: bool = True
     cmd += ['-c', 'copy', dst]
     subprocess.run(cmd, check=True)
     if overwrite:
-        dst.rename(video)
+        return dst.rename(video)
+    return dst
 
 
 def get_xmp(img: Path, with_sound: bool = False):

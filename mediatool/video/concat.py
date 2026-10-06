@@ -69,7 +69,6 @@ def concat_ts(path: Path):
             print(line, end='\r')
         else:
             console.log(line, highlight=False)
-    rename_video(merged)
 
 
 @app.command()
