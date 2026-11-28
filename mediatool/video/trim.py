@@ -10,6 +10,7 @@ from typer import Typer
 from mediatool import console
 from mediatool.helper import (
     batch_processor,
+    get_stream_info,
     merge_intervals,
     rename_video,
     secs_to_timestr,
@@ -44,16 +45,15 @@ def split_video(input_file: Path):
             return
     console.log(f'file:"{input_file}"')
     i = 0
-    while info := Prompt.ask(f'Enter time point and title of {input_file}').strip():
-        *point, title = info.strip().split()
-        point, *_ = point or ['-']
-        if _:
-            console.log('Enter title and time', style='error')
+    while point := Prompt.ask(f'Enter time point {input_file}').strip():
+        if re.search(r"[^0-9:\.\-]", point):
+            console.log(f'{point} should be time point', style='error')
+            continue
+        if not (title := Prompt.ask(f'Enter title of {input_file}', default=meta.get('title', '')).strip()):
             continue
         for k in ['artist', 'genre', 'creation_time']:
-            if (v := Prompt.ask(f'Enter {k} of {input_file}',
-                                default=meta.get(k, '')).strip()):
-                meta[k] = v
+            meta[k] = Prompt.ask(
+                f'Enter {k} of {input_file}', default=meta.get(k, '')).strip()
         meta_part = meta | {'title': title}
         ss, to = point.split('-')
         part_path = input_file.with_name(f'{input_file.stem}_tmp{suffix}')
@@ -137,6 +137,19 @@ def trim_video_segments(video_path: Path):
     #     (tmp_dir/'xmp.json').write_text(
     #         json.dumps(meta, indent=2, ensure_ascii=False))
     concat_ts(tmp_dir)
+
+
+@app.command(name='fix-timestamp')
+@batch_processor()
+def fix_timestamp(video: Path):
+    if pts := float(get_stream_info(video)['video'][0]['start_time']):
+        console.log(f'{video}: start time {pts} is not zero', style='warning')
+    else:
+        console.log(f'skip {video}')
+        return
+    dst = video.with_stem(video.stem+'_ts_fixed')
+    run_split_command(video, dst, pts)
+    video.unlink()
 
 
 def run_split_command(input_file: Path, output_file: Path = None,
