@@ -46,7 +46,7 @@ def get_meta_patch(metadata: dict) -> dict:
                 v, 'YYYY-MM-DD[T]HH:mm:ss.SSSSSSZZ').format('YYYY-MM-DD[T]HH:mm:ssZZ')
             patch[k] = v
     if metadata.get('supplier_name') == 'AwemeLive':
-        if (liver := Liver.get(id=metadata['supplier_id'])).is_troupe:
+        if (liver := Liver.get_or_none(id=metadata['supplier_id'])) and liver.is_troupe:
             if liver.username != metadata.get('artist'):
                 patch['artist'] = liver.username
     return patch
