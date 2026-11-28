@@ -153,20 +153,15 @@ def run_split_command(input_file: Path, output_file: Path = None,
     # 2. Second '-ss' creates a "buffer" to wake up the metadata engine.
     # 3. This forces FFmpeg to TRUNCATE chapters at the '-to' point,
     #    preventing ghost chapters from exceeding the video length.
-    delta = max(ss-600, 0)
-    command = ['ffmpeg', '-ss', str(delta),
-               '-i', str(input_file), '-ss', str(ss-delta)]
+    command = ['ffmpeg', '-ss', str(ss)]
     if to:
-        command += ['-to', str(to-delta)]
-    command += ['-map', '0:v', '-map', '0:a', '-map', '0:s?',
+        command += ['-to', str(to)]
+    command += ['-i', str(input_file), '-map', '0:v', '-map', '0:a', '-map', '0:s?',
                 '-map', '-0:v:m:disposition:attached_pic']
-
     scodec = 'mov_text' if output_file.suffix == '.mp4' else 'srt'
     command += get_metadata_args(meta or {}, keep_sound=False)
-    command += ['-c', 'copy', '-c:s', scodec,
-                '-reset_timestamps', '1',
-                str(output_file)]
-    console.log(f'Running:{" ".join(command)}')
+    command += ['-c', 'copy', '-c:s', scodec, str(output_file)]
+    print(f'Running:{" ".join(command)}')
     subprocess.run(command, check=True)
     return output_file
 
